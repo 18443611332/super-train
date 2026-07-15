@@ -1,0 +1,64 @@
+﻿# Windows / macOS 系统文件
+.DS_Store
+Thumbs.db
+
+# Python 缓存和本地环境
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# 密钥和本地配置
+.env
+.env.*
+!.env.example
+
+# 本地 YOLO / 其他模型文件（不要上传）
+*.pt
+*.pth
+*.onnx
+*.engine
+*.weights
+
+# 任务原图、点云、视频和本地导出数据（不要上传）
+images/
+image-data/
+raw-data/
+input/
+inputs/
+output/
+outputs/
+exports/
+results/
+labels/
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.bmp
+*.gif
+*.mp4
+*.mov
+*.avi
+*.pcd
+*.ply
+*.las
+*.laz
+*.bin
+*.bag
+
+# 本地压缩包和临时文件
+*.zip
+*.7z
+*.rar
+*.tmp
+*.log
+
+
+# 标注结果文件（不要上传）
+annotations/
+annotation-data/
+*_annotations.json
+*_export.json
+export-*.json

@@ -1,0 +1,28 @@
+﻿{
+  "annotations": [
+    {
+      "type": "box",
+      "label": "car",
+      "x": 120,
+      "y": 80,
+      "w": 220,
+      "h": 140,
+      "confidence": 0.91,
+      "source": "ai-import",
+      "reviewed": false
+    },
+    {
+      "type": "polygon",
+      "label": "person",
+      "points": [
+        { "x": 430, "y": 120 },
+        { "x": 470, "y": 120 },
+        { "x": 482, "y": 260 },
+        { "x": 420, "y": 260 }
+      ],
+      "confidence": 0.84,
+      "source": "ai-import",
+      "reviewed": false
+    }
+  ]
+}

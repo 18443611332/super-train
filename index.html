@@ -1,0 +1,219 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Precision Annotation Studio</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>Precision Annotation Studio</h1>
+        <p>自用型精细图片标注工作台：2D 框、多边形、3D 立方框、AI 预标注、规则质检、JSON 导出。</p>
+      </div>
+      <div class="top-actions">
+        <label class="btn secondary">
+          导入图片
+          <input id="imageInput" type="file" accept="image/*" hidden />
+        </label>
+        <label class="btn secondary">
+          导入文件夹
+          <input id="batchFolderInput" type="file" accept="image/*" webkitdirectory multiple hidden />
+        </label>
+        <label class="btn secondary">
+          导入 AI JSON
+          <input id="aiImportInput" type="file" accept="application/json,.json" hidden />
+        </label>
+        <button id="saveBtn" class="btn secondary">本地保存</button>
+        <button id="resetViewBtn" class="btn secondary">重置视图</button>
+        <button id="exportBtn" class="btn primary">导出当前 JSON</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar left-col">
+        <section class="panel">
+          <h2>工具</h2>
+          <div class="tool-grid" id="toolButtons">
+            <button class="tool active" data-tool="select">选择 (V)</button>
+            <button class="tool" data-tool="box">矩形框 (B)</button>
+            <button class="tool" data-tool="polygon">多边形 (G)</button>
+            <button class="tool" data-tool="cuboid">3D 立方框 (C)</button>
+            <button class="tool" data-tool="pan">平移 (H)</button>
+          </div>
+          <p class="hint">滚轮缩放，Delete 删除，Enter 完成多边形，Esc 取消绘制。双击多边形也可完成。</p>
+        </section>
+
+        <section class="panel">
+          <h2>AI 预标注</h2>
+          <div class="stack compact">
+            <label>候选标签（逗号分隔）
+              <input id="aiLabelsInput" type="text" value="car,person,rider,truck,bus,bicycle,motorcycle" />
+            </label>
+            <label>最小面积（像素）
+              <input id="aiMinAreaInput" type="number" min="32" step="16" value="800" />
+            </label>
+            <label>置信度阈值
+              <input id="aiConfidenceInput" type="number" min="0.1" max="1" step="0.05" value="0.55" />
+            </label>
+            <label>YOLO 本地服务地址
+              <input id="yoloServerUrlInput" type="text" value="http://127.0.0.1:8765/predict" />
+            </label>
+            <label>YOLO 模型名 / 本地模型路径
+              <input id="yoloModelInput" type="text" value="yolov8n.pt" />
+            </label>
+            <div class="row wrap">
+              <button id="runHeuristicAiBtn" class="btn">启发式预标注</button>
+              <button id="runLocalYoloBtn" class="btn">YOLO 本地推理</button>
+              <button id="markAllReviewedBtn" class="btn secondary">全部标为已复核</button>
+            </div>
+            <div id="aiStatus" class="status-box">等待导入图片或 AI 结果。</div>
+          </div>
+          <p class="hint">启发式预标注不需要 key；YOLO 本地推理也不需要 key，但需要你本机先启动 <code>yolo_local_server.py</code>。</p>
+          <p class="hint">批量模式支持直接选择一个图片文件夹，然后自动批量跑 YOLO，再导出整批 JSON。</p>
+        </section>
+
+        <section class="panel">
+          <h2>标签与属性</h2>
+          <div class="row">
+            <input id="labelInput" type="text" placeholder="新增标签，例如 car" />
+            <button id="addLabelBtn" class="btn">添加</button>
+          </div>
+          <div id="labelList" class="chip-list"></div>
+          <div class="property-block">
+            <label><input id="attrOccluded" type="checkbox" /> 遮挡 occluded</label>
+            <label><input id="attrTruncated" type="checkbox" /> 截断 truncated</label>
+            <label><input id="attrDifficult" type="checkbox" /> 疑难 difficult</label>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>时序一致性 / 贴地规则</h2>
+          <div class="stack compact">
+            <label>轨迹 ID（五帧同一车辆必填）
+              <input id="trackIdInput" type="text" placeholder="例如 car_001" />
+            </label>
+            <label><input id="lockVehicleSizeInput" type="checkbox" /> 车辆五帧锁定长宽高</label>
+            <label>当前帧角色
+              <select id="frameRoleInput">
+                <option value="normal">普通帧</option>
+                <option value="standard">标准帧（点云最全）</option>
+              </select>
+            </label>
+            <div class="row wrap">
+              <button id="setVehicleStandardBtn" class="btn">设为标准尺寸</button>
+              <button id="applyVehicleStandardBtn" class="btn secondary">贴地同步尺寸</button>
+            </div>
+            <div id="consistencyStatus" class="status-box">车辆可按轨迹 ID 做五帧尺寸一致性检查；行人不强制长宽高一致。</div>
+          </div>
+          <p class="hint">同步尺寸时保持当前框底边和底部中心不动，避免框与地线留空或下沉。没有看到两侧后视镜时，按可见车体并按任务要求补全后视镜语义，不要漏标车辆。</p>
+        </section>
+
+        <section class="panel">
+          <h2>图片级属性</h2>
+          <div class="stack">
+            <label>时间
+              <select id="metaTime">
+                <option>未定义</option>
+                <option>白天</option>
+                <option>夜晚</option>
+                <option>黄昏</option>
+              </select>
+            </label>
+            <label>天气
+              <select id="metaWeather">
+                <option>未定义</option>
+                <option>晴天</option>
+                <option>阴天</option>
+                <option>雨天</option>
+                <option>雪天</option>
+                <option>雾天</option>
+              </select>
+            </label>
+            <label>场景
+              <select id="metaScene">
+                <option>未定义</option>
+                <option>城市</option>
+                <option>高速</option>
+                <option>园区</option>
+                <option>室内</option>
+                <option>其他</option>
+              </select>
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <section class="workspace panel">
+        <div class="workspace-head">
+          <div class="stats">
+            <div class="stat"><span>图片</span><strong id="imageName">未导入</strong></div>
+            <div class="stat"><span>标注数量</span><strong id="annotationCount">0</strong></div>
+            <div class="stat"><span>缩放</span><strong id="zoomValue">100%</strong></div>
+            <div class="stat"><span>当前标签</span><strong id="activeLabel">car</strong></div>
+          </div>
+          <div class="qa-pill" id="qaSummary">待导入图片</div>
+        </div>
+        <div class="canvas-shell">
+          <canvas id="stage" width="1400" height="900"></canvas>
+          <div id="emptyState" class="empty-state">
+            <h3>请先导入图片</h3>
+            <p>该版本适合在 VS Code 中继续维护，也可以直接本地打开使用。</p>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar right-col">
+        <section class="panel">
+          <h2>批量数据集</h2>
+          <div id="batchSummary" class="batch-summary empty">未导入文件夹</div>
+          <div class="row wrap batch-toolbar">
+            <button id="prevImageBtn" class="btn secondary">上一张</button>
+            <button id="nextImageBtn" class="btn secondary">下一张</button>
+            <button id="runBatchYoloBtn" class="btn">批量跑 YOLO</button>
+            <button id="exportBatchBtn" class="btn primary">导出整批 JSON</button>
+            <button id="clearBatchBtn" class="btn secondary">清空批量</button>
+          </div>
+          <div id="batchList" class="batch-list empty">导入文件夹后，这里会显示每一张图片的预标注和复核状态。</div>
+          <p class="hint">内部通过率 = 已导入图片中“无规则问题且无待复核 AI 结果”的图片占比。它是你自己的质检参考，不等于第三方平台最终通过率。</p>
+        </section>
+
+        <section class="panel">
+          <h2>标注列表</h2>
+          <div id="annotationList" class="annotation-list empty">暂无标注</div>
+        </section>
+
+        <section class="panel">
+          <h2>质检规则</h2>
+          <ol id="rulesList" class="rules-list"></ol>
+        </section>
+
+        <section class="panel">
+          <h2>选中对象检查</h2>
+          <div id="selectedInfo" class="selected-info empty">未选中对象</div>
+        </section>
+      </aside>
+    </main>
+
+    <dialog id="exportDialog" class="dialog">
+      <form method="dialog" class="dialog-body">
+        <h3>导出 JSON</h3>
+        <textarea id="exportText" readonly></textarea>
+        <menu>
+          <button type="button" id="downloadJsonBtn" class="btn primary">下载 JSON</button>
+          <button value="cancel" class="btn secondary">关闭</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <script src="app.js"></script>
+    <script src="yolo-bridge.js"></script>
+    <script src="batch-bridge.js"></script>
+    <script src="consistency.js"></script>
+  </body>
+</html>
+
+
+
+
